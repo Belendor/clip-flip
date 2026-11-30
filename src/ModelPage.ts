@@ -2,6 +2,7 @@ import VideoApi from "./VideoApi";
 import State from "./State";
 import { config } from "./config";
 import type { VideoWithRelations } from "./types";
+import { preloadThumbnail } from "./thumbnailCache";
 
 export default class ModelPage {
     private api: VideoApi;
@@ -406,9 +407,10 @@ export default class ModelPage {
                     const preloadImages = () => {
                         if (preloaded || total <= 1) return;
                         preloaded = true;
-                        for (let k = 1; k < total; k++) {
-                            const pImg = new Image();
-                            pImg.src = `${config.videoThumbnailPath}${group.videos[k].id}.jpg`;
+                        for (let k = 0; k < total; k++) {
+                            const vidId = group.videos[k].id;
+                            preloadThumbnail(`${config.videoThumbnailPath}${vidId}.jpg`);
+                            preloadThumbnail(`${config.videoSourcePathNew}thumbnails/${vidId}_first.jpg`);
                         }
                     };
 
@@ -419,8 +421,10 @@ export default class ModelPage {
                         card.dataset.videoId = String(activeVideo.id);
                         card.href = `/watch/${activeVideo.id}`;
 
-                        if (img) {
-                            img.src = `${config.videoThumbnailPath}${activeVideo.id}.jpg`;
+                        const targetUrl = `${config.videoThumbnailPath}${activeVideo.id}.jpg`;
+                        preloadThumbnail(targetUrl);
+                        if (img && img.src !== targetUrl) {
+                            img.src = targetUrl;
                         }
                         if (badgeNumEl) {
                             badgeNumEl.textContent = String(currentIndex + 1);
@@ -443,6 +447,7 @@ export default class ModelPage {
                         img.onerror = () => {
                             const activeVideo = group.videos[currentIndex] || v0;
                             const fallback = `${config.videoSourcePathNew}thumbnails/${activeVideo.id}_first.jpg`;
+                            preloadThumbnail(fallback);
                             if (img.src !== fallback) {
                                 img.src = fallback;
                             }

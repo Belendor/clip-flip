@@ -2,6 +2,7 @@ import VideoApi from "./VideoApi";
 import State from "./State";
 import { config } from "./config";
 import type { VideoWithRelations } from "./types";
+import { preloadThumbnail } from "./thumbnailCache";
 
 export default class TagPage {
     private api: VideoApi;
@@ -398,9 +399,10 @@ export default class TagPage {
                     const preloadImages = () => {
                         if (preloaded || total <= 1) return;
                         preloaded = true;
-                        for (let k = 1; k < total; k++) {
-                            const pImg = new Image();
-                            pImg.src = `${config.videoThumbnailPath}${group.videos[k].id}.jpg`;
+                        for (let k = 0; k < total; k++) {
+                            const vidId = group.videos[k].id;
+                            preloadThumbnail(`${config.videoThumbnailPath}${vidId}.jpg`);
+                            preloadThumbnail(`${config.videoSourcePathNew}thumbnails/${vidId}_first.jpg`);
                         }
                     };
 
@@ -411,8 +413,10 @@ export default class TagPage {
                         card.dataset.videoId = String(activeVideo.id);
                         card.href = `/watch/${activeVideo.id}`;
 
-                        if (img) {
-                            img.src = `${config.videoThumbnailPath}${activeVideo.id}.jpg`;
+                        const targetUrl = `${config.videoThumbnailPath}${activeVideo.id}.jpg`;
+                        preloadThumbnail(targetUrl);
+                        if (img && img.src !== targetUrl) {
+                            img.src = targetUrl;
                         }
                         if (badgeNumEl) {
                             badgeNumEl.textContent = String(currentIndex + 1);
@@ -434,7 +438,9 @@ export default class TagPage {
                     if (img) {
                         img.addEventListener("error", () => {
                             const curId = card.dataset.videoId || String(v0.id);
-                            img.src = `${config.videoSourcePathNew}thumbnails/${curId}_first.jpg`;
+                            const fallback = `${config.videoSourcePathNew}thumbnails/${curId}_first.jpg`;
+                            preloadThumbnail(fallback);
+                            img.src = fallback;
                         });
                     }
 
