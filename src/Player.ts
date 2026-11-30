@@ -338,6 +338,7 @@ class Players {
         this.hideLoader();
 
         this.state.recordPlayedVideo(currentVideoId, section);
+        this.updateModelLockUi();
 
         // Fetch metadata in the background without blocking the UI
         void this.getVideoMetadata(currentVideoId, true).then((currentMetadata) => {
@@ -612,13 +613,20 @@ class Players {
 
     private async navigateBack(section: SectionId = 1) {
         if (this.pendingSwap[section]) return;
-        if (!this.state.canGoBack()) {
-            console.log("No previous video in history");
-            return;
+
+        let prevVideoId = this.state.canGoBack() ? this.state.getPreviousVideoId() : null;
+        if (!prevVideoId && (this.state.state === "model" || !this.state.randomized)) {
+            const currentId = this.state.positions[section] || 0;
+            const fallbackId = this.state.computePrevVideoId(currentId, section);
+            if (fallbackId && fallbackId !== currentId) {
+                prevVideoId = fallbackId;
+            }
         }
 
-        const prevVideoId = this.state.getPreviousVideoId();
-        if (!prevVideoId) return;
+        if (!prevVideoId) {
+            console.log("No previous video in history or sequence");
+            return;
+        }
 
         this.pendingSwap[section] = true;
         console.log(`↩ Navigating back to previous video: ${prevVideoId}`);
@@ -654,6 +662,8 @@ class Players {
                     .then((meta) => this.populateMetadataForm(section, meta))
                     .catch((err) => console.error(err));
 
+                this.updateModelLockUi();
+
                 // Pre-queue the video that comes after prevVideoId in forward history on currentPlayer
                 const nextForwardId = this.state.peekNextQueuedVideoId(prevVideoId, section);
                 if (nextForwardId && nextForwardId !== 0) {
@@ -671,6 +681,8 @@ class Players {
                 this.getVideoMetadata(prevVideoId)
                     .then((meta) => this.populateMetadataForm(section, meta))
                     .catch((err) => console.error(err));
+
+                this.updateModelLockUi();
             }
         } finally {
             this.pendingSwap[section] = false;
@@ -714,6 +726,8 @@ class Players {
                     .then((meta) => this.populateMetadataForm(section, meta))
                     .catch((err) => console.error(err));
 
+                this.updateModelLockUi();
+
                 const nextForwardId = this.state.peekNextQueuedVideoId(targetVideoId, section);
                 if (nextForwardId && nextForwardId !== 0) {
                     this.queuePlayer(currentPlayer, nextForwardId);
@@ -731,6 +745,8 @@ class Players {
                 this.getVideoMetadata(targetVideoId)
                     .then((meta) => this.populateMetadataForm(section, meta))
                     .catch((err) => console.error(err));
+
+                this.updateModelLockUi();
             }
         } finally {
             this.pendingSwap[section] = false;
@@ -849,7 +865,7 @@ class Players {
             }
             if (
                 el.closest(
-                    "#profile-view, .profile-view, .profile-modal, #model-view, .model-view, .model-modal, .nsfw-overlay, .nsfw-modal, .cf-confirm-modal, .login-prompt-toast, #top-toolbar, .toolbar, .tag-container, .metadata-tag-list, .metadata-form, .upload-form, #search-modal, .search-modal, #user-dropdown, .user-dropdown-menu"
+                    "#model-lock-indicator, .model-lock-indicator, #profile-view, .profile-view, .profile-modal, #model-view, .model-view, .model-modal, .nsfw-overlay, .nsfw-modal, .cf-confirm-modal, .login-prompt-toast, #top-toolbar, .toolbar, .tag-container, .metadata-tag-list, .metadata-form, .upload-form, #search-modal, .search-modal, #user-dropdown, .user-dropdown-menu"
                 )
             ) {
                 return true;
@@ -1570,6 +1586,7 @@ class Players {
             currentPlayer.pause();
 
             this.state.recordPlayedVideo(nextVideoId, section);
+            this.updateModelLockUi();
 
             if (!this.state.randomized && typeof window !== "undefined" && window.history?.replaceState) {
                 const currentUrl = new URL(window.location.href);
@@ -1755,6 +1772,7 @@ class Players {
                                 if (nextId) {
                                     this.queuePlayer(queuedPlayer, nextId);
                                 }
+                                this.updateModelLockUi();
                                 return;
                             }
 
@@ -1792,6 +1810,7 @@ class Players {
                                 if (nextModelVideoId && nextModelVideoId !== 0) {
                                     this.queuePlayer(queuedPlayer, nextModelVideoId);
                                 }
+                                this.updateModelLockUi();
                             } else {
                                 await this.switchMode("model", model.name);
                             }
@@ -2298,6 +2317,67 @@ class Players {
         this.modelPage?.open(modelName);
     }
 
+    public updateModelLockUi() {
+        let lockIndicator = document.getElementById("model-lock-indicator");
+        if (!lockIndicator) {
+            lockIndicator = document.createElement("div");
+            lockIndicator.id = "model-lock-indicator";
+            lockIndicator.className = "model-lock-indicator hidden";
+            document.getElementById("app-root")?.appendChild(lockIndicator);
+        }
+
+        const isModel = this.state.state === "model" && !!this.state.activeModel;
+        if (!isModel) {
+            lockIndicator.classList.add("hidden");
+            return;
+        }
+
+        const modelName = this.state.activeModel || "";
+        const pool = this.state.modelVideos || [];
+        const section = (this.state.multiSection ? this.focusedSection : 1) as SectionId;
+        const currentId = this.state.positions[section] || 0;
+        const currentIdx = pool.findIndex((v) => v.id === currentId);
+        const posText = pool.length > 0
+            ? `${currentIdx >= 0 ? currentIdx + 1 : 1}/${pool.length}`
+            : "";
+
+        lockIndicator.innerHTML = `
+            <div class="model-lock-badge" id="model-lock-badge">
+                <span class="model-lock-icon" title="Model Lock Active">🔒</span>
+                <button type="button" class="model-lock-name-btn" id="model-lock-name-btn" title="View all clips for ${this.escapeHtml(modelName)}">
+                    ${this.escapeHtml(modelName)}
+                </button>
+                ${posText ? `<span class="model-lock-pos">${posText}</span>` : ""}
+                <span class="model-lock-step-hint" title="Swipe horizontal: 1 scene · Swipe vertical: 10 scenes">↔ 1 · ↕ 10</span>
+                <button type="button" class="model-lock-exit-btn" id="model-lock-exit-btn" title="Exit Model Mode and return to random feed">
+                    ✕ Exit
+                </button>
+            </div>
+        `;
+
+        lockIndicator.classList.remove("hidden");
+
+        const exitBtn = lockIndicator.querySelector("#model-lock-exit-btn") as HTMLButtonElement | null;
+        if (exitBtn) {
+            exitBtn.onclick = (e) => {
+                e.stopPropagation();
+                void this.exitModelMode();
+            };
+        }
+
+        const nameBtn = lockIndicator.querySelector("#model-lock-name-btn") as HTMLButtonElement | null;
+        if (nameBtn) {
+            nameBtn.onclick = (e) => {
+                e.stopPropagation();
+                this.modelPage?.open(modelName);
+            };
+        }
+    }
+
+    public async exitModelMode() {
+        await this.switchMode("random");
+    }
+
     public setTagPage(page: TagPage) {
         this.tagPage = page;
     }
@@ -2419,6 +2499,7 @@ class Players {
             this.html.metadata.init();
             this.attachMetadataTabListeners();
             await this.loadVideos(true);
+            this.updateModelLockUi();
         } finally {
             this.isSwitchingMode = false;
         }

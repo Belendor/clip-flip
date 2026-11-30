@@ -595,6 +595,93 @@ class State {
         return 0;
     }
 
+    computePrevVideoId(baseId?: number, section: SectionId = 1): number {
+        const currentId = baseId ?? this.positions[section] ?? this.positions[1] ?? 0;
+
+        // Model mode
+        if (this.state === "model") {
+            if (this.modelVideos != null && this.modelVideos.length > 0) {
+                const videoIds = this.modelVideos.map((v) => v.id);
+                const currentIndex = videoIds.indexOf(currentId);
+                const prevIndex = currentIndex >= 0
+                    ? ((currentIndex - 1) % videoIds.length + videoIds.length) % videoIds.length
+                    : (videoIds.length - 1);
+                return videoIds[prevIndex];
+            }
+            return 0;
+        }
+
+        // New mode
+        if (this.state === "new") {
+            if (this.newVideos != null && this.newVideos.length > 0) {
+                const videoIds = this.newVideos.map((v) => v.id);
+                const currentIndex = videoIds.indexOf(currentId);
+                const prevIndex = currentIndex >= 0
+                    ? ((currentIndex - 1) % videoIds.length + videoIds.length) % videoIds.length
+                    : (videoIds.length - 1);
+                return videoIds[prevIndex];
+            }
+            return 0;
+        }
+
+        // Liked mode
+        if (this.state === "liked" || this.state === "favorite") {
+            if (this.likedVideos != null && this.likedVideos.length > 0) {
+                const videoIds = this.likedVideos.map((v) => v.id);
+                const currentIndex = videoIds.indexOf(currentId);
+                const prevIndex = currentIndex >= 0
+                    ? ((currentIndex - 1) % videoIds.length + videoIds.length) % videoIds.length
+                    : (videoIds.length - 1);
+                return videoIds[prevIndex];
+            }
+            return 0;
+        }
+
+        // Trending mode
+        if (this.state === "trending") {
+            if (this.trendingVideos != null && this.trendingVideos.length > 0) {
+                const videoIds = this.trendingVideos.map((v) => v.id);
+                const currentIndex = videoIds.indexOf(currentId);
+                const prevIndex = currentIndex >= 0
+                    ? ((currentIndex - 1) % videoIds.length + videoIds.length) % videoIds.length
+                    : (videoIds.length - 1);
+                return videoIds[prevIndex];
+            }
+            return 0;
+        }
+
+        // Lowest mode
+        if (this.state === "lowest") {
+            if (this.lowestVideos != null && this.lowestVideos.length > 0) {
+                const videoIds = this.lowestVideos.map((v) => v.id);
+                const currentIndex = videoIds.indexOf(currentId);
+                const prevIndex = currentIndex >= 0
+                    ? ((currentIndex - 1) % videoIds.length + videoIds.length) % videoIds.length
+                    : (videoIds.length - 1);
+                return videoIds[prevIndex];
+            }
+            return 0;
+        }
+
+        // Tagged / DB videos
+        const pool = this.getActiveVideoPool(section);
+        const cleanPool = (pool || []).filter((v) => !this.isBlacklisted(v));
+        if (cleanPool.length > 0) {
+            const videoIds = cleanPool.map((v) => v.id);
+            const currentIndex = videoIds.indexOf(currentId);
+            const prevIndex = currentIndex >= 0
+                ? ((currentIndex - 1) % videoIds.length + videoIds.length) % videoIds.length
+                : (videoIds.length - 1);
+            return videoIds[prevIndex];
+        }
+
+        if (!this.randomized && currentId > 1) {
+            return currentId - 1;
+        }
+
+        return 0;
+    }
+
     async takeNextVideoId(section: SectionId, random: boolean = false, skip: boolean = false): Promise<number> {
         if (this.canGoForwardInHistory() && (!this.multiSection || section === 1)) {
             const historyId = this.getNextVideoIdFromHistory();
@@ -715,6 +802,30 @@ class State {
         const pool = this.getActiveVideoPool(section);
         const cleanPool = (pool || []).filter((v) => !this.isBlacklisted(v));
         if (!cleanPool || cleanPool.length === 0) return 0;
+
+        // In model mode: vertical swipe jumps 10 scenes instead of skipping by title
+        if (this.state === "model" && this.modelVideos && this.modelVideos.length > 0) {
+            const mPool = this.modelVideos;
+            if (mPool.length === 1) return mPool[0].id;
+            const currentIndex = mPool.findIndex((v) => v.id === currentId);
+            const startIndex = currentIndex >= 0 ? currentIndex : 0;
+            const step = mPool.length > 10 ? 10 : Math.max(1, mPool.length - 1);
+
+            let targetIndex: number;
+            if (direction === "next") {
+                targetIndex = (startIndex + step) % mPool.length;
+            } else {
+                targetIndex = ((startIndex - step) % mPool.length + mPool.length) % mPool.length;
+            }
+
+            if (targetIndex === startIndex && mPool.length > 1) {
+                targetIndex = direction === "next"
+                    ? (startIndex + 1) % mPool.length
+                    : ((startIndex - 1) % mPool.length + mPool.length) % mPool.length;
+            }
+
+            return mPool[targetIndex]?.id || 0;
+        }
 
         const currentVideo = this.getVideoById(currentId) || cleanPool.find((v) => v.id === currentId);
         const currentTitle = (currentVideo?.title || "").trim().toLowerCase();

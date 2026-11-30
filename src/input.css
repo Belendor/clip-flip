@@ -4395,3 +4395,104 @@ body.modal-open {
     from { opacity: 0; transform: scale(0.97); }
     to { opacity: 1; transform: scale(1); }
 }
+
+/* ── Model Lock Indicator ────────────────────────────────── */
+.model-lock-indicator {
+    position: absolute;
+    top: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 45;
+    pointer-events: auto;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.model-lock-indicator.hidden {
+    display: none !important;
+}
+
+.model-lock-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    background: rgba(15, 23, 42, 0.88);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(56, 189, 248, 0.4);
+    border-radius: 9999px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.55), 0 0 14px rgba(56, 189, 248, 0.25);
+    color: #f8fafc;
+    font-size: 13px;
+    font-weight: 500;
+    user-select: none;
+    max-width: 92vw;
+    box-sizing: border-box;
+}
+
+.model-lock-icon {
+    font-size: 13px;
+    line-height: 1;
+}
+
+.model-lock-name-btn {
+    background: none;
+    border: none;
+    color: #38bdf8;
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+    padding: 0;
+    max-width: 130px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: left;
+    transition: color 0.15s ease;
+}
+
+.model-lock-name-btn:hover {
+    color: #7dd3fc;
+    text-decoration: underline;
+}
+
+.model-lock-pos {
+    padding: 2px 7px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: 600;
+    color: rgba(248, 250, 252, 0.9);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.model-lock-step-hint {
+    font-size: 11px;
+    color: rgba(148, 163, 184, 0.95);
+    padding: 2px 6px;
+    background: rgba(255, 255, 255, 0.06);
+    border-radius: 6px;
+    white-space: nowrap;
+}
+
+.model-lock-exit-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #f1f5f9;
+    border-radius: 9999px;
+    padding: 3px 9px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.model-lock-exit-btn:hover {
+    background: rgba(239, 68, 68, 0.45);
+    border-color: rgba(239, 68, 68, 0.65);
+    color: #ffffff;
+}
