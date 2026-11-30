@@ -552,7 +552,7 @@ body {
 }
 
 .tag-video-card:hover .tag-preview {
-    animation: previewSwap 3.0s steps(1, end) infinite;
+    animation: previewSwap 6.0s steps(1, end) infinite;
     filter: brightness(1.08);
 }
 

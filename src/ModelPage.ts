@@ -460,7 +460,7 @@ export default class ModelPage {
                         hoverTimer = setInterval(() => {
                             const next = (currentIndex + 1) % total;
                             updateActiveIndex(next);
-                        }, 270);
+                        }, 540);
                     };
 
                     const stopCycle = () => {
