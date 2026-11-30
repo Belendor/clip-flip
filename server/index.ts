@@ -1114,7 +1114,7 @@ app.get('/sitemap.xml', async (req: Request, res: Response) => {
       const videoUrl = `${baseUrl}/watch/${v.id}`;
       const isBatch2 = v.id >= 11256;
       const contentLoc = isBatch2 ? `${baseUrl}/video1/${v.id}.mp4` : `${baseUrl}/video/${v.id}.mp4`;
-      const thumbLoc = `${baseUrl}/thumbnails/${v.id}_middle.jpg`;
+      const thumbLoc = `${baseUrl}/video/thumbnails/${v.id}.jpg`;
       const desc = cleanTitle
         ? `Watch ${cleanTitle}${modelNames.length > 0 ? " starring " + modelNames.join(", ") : ""} on ClipFlip with zero buffering.`
         : `Watch video clip #${v.id}${modelNames.length > 0 ? " starring " + modelNames.join(", ") : ""} on ClipFlip with zero buffering.`;
@@ -1430,8 +1430,10 @@ app.get('/watch/:id', async (req: Request, res: Response) => {
       ? `https://clip-flip.com/video1/${videoId}.mp4`
       : `https://clip-flip.com/video/${videoId}.mp4`;
 
-    const thumbUrl = `https://clip-flip.com/thumbnails/${videoId}_middle.jpg`;
-    const fallbackThumb = `https://clip-flip.com/video/thumbnails/${videoId}.jpg`;
+    const thumbUrl = isNew
+      ? `https://clip-flip.com/video1/new/thumbnails/${videoId}_middle.jpg`
+      : `https://clip-flip.com/video/thumbnails/${videoId}.jpg`;
+    const fallbackThumb = `https://clip-flip.com/thumbnails/${videoId}_middle.jpg`;
 
     // Compute duration in ISO 8601 duration format (e.g. PT45S)
     let durationIso: string | undefined = undefined;

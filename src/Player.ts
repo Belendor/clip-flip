@@ -1650,6 +1650,21 @@ class Players {
     private async populateMetadataForm(section: SectionId, video: VideoWithRelations | null): Promise<void> {
         if (!video) return;
 
+        // If on watch route, dynamically update page title with current video title and models!
+        if (typeof window !== "undefined" && window.location.pathname.startsWith("/watch/")) {
+            const rawTitle = video.title?.trim() || "";
+            const models = (Array.isArray(video.models) ? video.models : []).map(m => m.name?.trim()).filter(Boolean);
+            if (rawTitle && models.length > 0) {
+                document.title = `${rawTitle} - ${models.join(", ")} | ClipFlip`;
+            } else if (rawTitle) {
+                document.title = `${rawTitle} | ClipFlip`;
+            } else if (models.length > 0) {
+                document.title = `${models.join(", ")} - Watch Clip #${video.id} | ClipFlip`;
+            } else {
+                document.title = `Watch Video Clip #${video.id} | ClipFlip`;
+            }
+        }
+
         const safeTags = Array.isArray(video.tags) ? video.tags : [];
         const safeModels = (Array.isArray(video.models) ? video.models : []).filter(
             (model) => model.name && this.state.allModels.some((m) => m.name.toLowerCase() === model.name.toLowerCase())
