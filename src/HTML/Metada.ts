@@ -918,8 +918,8 @@ export default class Metadata {
                 }
             });
 
-            // Edit first, then favorite, then share
-            actionGroup.append(editToggleBtn, favoriteBtn, shareBtn);
+            // Share first, then favorite, then edit
+            actionGroup.append(shareBtn, favoriteBtn, editToggleBtn);
             middleRow.append(actionGroup);
 
             const divider2 = document.createElement("div");

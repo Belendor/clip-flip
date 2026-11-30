@@ -639,35 +639,43 @@ body {
     position: relative;
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    padding: 3px 8px;
+    gap: 5px;
+    padding: 0.38rem 0.75rem;
     border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(255, 255, 255, 0.1);
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
     color: white;
     cursor: pointer;
-    font-size: 0.72rem;
-    transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+    font-size: 0.78rem;
+    font-weight: 600;
+    transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 
 .favorite-btn:hover {
-    background: rgba(255, 255, 255, 0.14);
-    border-color: rgba(255, 255, 255, 0.28);
+    background: rgba(255, 92, 138, 0.16);
+    border-color: rgba(255, 92, 138, 0.45);
+    color: #ff85a8;
     transform: scale(1.04);
 }
 
 .favorite-heart {
-    font-size: 14px;
+    font-size: 16px;
     line-height: 1;
     transform: translateY(-1px);
+    transition: transform 0.15s ease, color 0.15s ease;
+}
+
+.favorite-btn:hover .favorite-heart {
+    transform: translateY(-1px) scale(1.1);
+    color: #ff5c8a;
 }
 
 .favorite-count {
-    font-size: 11px;
-    font-weight: 500;
-    opacity: 0.9;
+    font-size: 12px;
+    font-weight: 600;
+    opacity: 0.95;
 }
 
 .favorite-btn.active .favorite-heart {
