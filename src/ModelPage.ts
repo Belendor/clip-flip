@@ -12,6 +12,7 @@ export default class ModelPage {
     private onPlayVideoCallback?: (modelName: string, videoId: number) => void;
     private onOpenCallback?: () => void;
     private onCloseCallback?: () => void;
+    private scrollObserver: IntersectionObserver | null = null;
 
     constructor(
         api: VideoApi,
@@ -107,6 +108,10 @@ export default class ModelPage {
     }
 
     public close(pushHistory: boolean = true) {
+        if (this.scrollObserver) {
+            this.scrollObserver.disconnect();
+            this.scrollObserver = null;
+        }
         this.isOpen = false;
         this.currentModelName = null;
         document.body.classList.remove("modal-open");
@@ -307,6 +312,32 @@ export default class ModelPage {
 
             const gridContainer = scrollBody.querySelector("#model-clips-grid");
             if (gridContainer && groups.length > 0) {
+                if (this.scrollObserver) {
+                    this.scrollObserver.disconnect();
+                    this.scrollObserver = null;
+                }
+
+                const isTouch = () => ('ontouchstart' in window) || navigator.maxTouchPoints > 0 || window.innerWidth < 1024;
+
+                if (typeof IntersectionObserver !== "undefined") {
+                    this.scrollObserver = new IntersectionObserver((entries) => {
+                        if (!isTouch()) return;
+                        entries.forEach((entry) => {
+                            const targetCard = entry.target as any;
+                            if (entry.isIntersecting) {
+                                targetCard.__startCycle?.();
+                            } else {
+                                targetCard.__stopCycle?.();
+                                targetCard.classList.remove("is-active");
+                                targetCard.querySelector(".model-card-overlay")?.classList.remove("is-visible");
+                            }
+                        });
+                    }, {
+                        root: scrollBody,
+                        threshold: 0.35,
+                    });
+                }
+
                 for (let i = 0; i < groups.length; i++) {
                     const group = groups[i];
                     const total = group.videos.length;
@@ -409,56 +440,130 @@ export default class ModelPage {
                         };
                     }
 
-                    if (total > 1) {
-                        const startCycle = () => {
-                            preloadImages();
-                            clearInterval(hoverTimer);
-                            hoverTimer = setInterval(() => {
-                                const next = (currentIndex + 1) % total;
-                                updateActiveIndex(next);
-                            }, 800);
-                        };
+                    const isTouch = () => ('ontouchstart' in window) || navigator.maxTouchPoints > 0 || window.innerWidth < 1024;
 
-                        const stopCycle = () => {
-                            clearInterval(hoverTimer);
-                            hoverTimer = null;
-                            updateActiveIndex(0);
-                        };
+                    const startCycle = () => {
+                        preloadImages();
+                        if (hoverTimer != null) return;
+                        hoverTimer = setInterval(() => {
+                            const next = (currentIndex + 1) % total;
+                            updateActiveIndex(next);
+                        }, 800);
+                    };
 
-                        card.addEventListener("mouseenter", () => {
-                            startCycle();
-                        });
-
-                        card.addEventListener("mouseleave", () => {
-                            stopCycle();
-                        });
-
-                        card.addEventListener("mousemove", (e) => {
-                            const rect = card.getBoundingClientRect();
-                            const x = e.clientX - rect.left;
-                            const ratio = Math.max(0, Math.min(0.999, x / rect.width));
-                            const targetIdx = Math.floor(ratio * total);
-                            if (targetIdx !== currentIndex) {
-                                updateActiveIndex(targetIdx);
-                                clearInterval(hoverTimer);
-                                hoverTimer = setInterval(() => {
-                                    const next = (currentIndex + 1) % total;
-                                    updateActiveIndex(next);
-                                }, 800);
-                            }
-                        });
-                    }
-
-                    // On click: jump to player and play filtered in sequence!
-                    card.addEventListener("click", (e) => {
-                        e.preventDefault();
-                        const activeVideo = group.videos[currentIndex] || v0;
-                        if (hoverTimer) {
+                    const stopCycle = () => {
+                        if (hoverTimer != null) {
                             clearInterval(hoverTimer);
                             hoverTimer = null;
                         }
+                    };
+
+                    const navigateToPlay = () => {
+                        stopCycle();
+                        const activeVideo = group.videos[currentIndex] || v0;
                         this.close();
                         this.onPlayVideoCallback?.(modelName, activeVideo.id);
+                    };
+
+                    const mediaContainer = card.querySelector(".model-card-media") as HTMLElement | null;
+                    const overlayEl = card.querySelector(".model-card-overlay") as HTMLElement | null;
+                    const playIcon = card.querySelector(".model-card-play-icon") as HTMLElement | null;
+                    const footerEl = card.querySelector(".model-card-footer") as HTMLElement | null;
+
+                    if (total > 1) {
+                        (card as any).__startCycle = startCycle;
+                        (card as any).__stopCycle = stopCycle;
+
+                        if (this.scrollObserver) {
+                            this.scrollObserver.observe(card);
+                        }
+
+                        if (mediaContainer) {
+                            mediaContainer.addEventListener("mouseenter", () => {
+                                if (!isTouch()) {
+                                    startCycle();
+                                }
+                            });
+
+                            mediaContainer.addEventListener("mouseleave", () => {
+                                if (!isTouch()) {
+                                    stopCycle();
+                                    updateActiveIndex(0);
+                                }
+                            });
+
+                            mediaContainer.addEventListener("mousemove", (e: MouseEvent) => {
+                                if (!isTouch()) {
+                                    const rect = mediaContainer.getBoundingClientRect();
+                                    const x = e.clientX - rect.left;
+                                    const ratio = Math.max(0, Math.min(0.999, x / rect.width));
+                                    const targetIdx = Math.floor(ratio * total);
+                                    if (targetIdx !== currentIndex) {
+                                        updateActiveIndex(targetIdx);
+                                        clearInterval(hoverTimer);
+                                        hoverTimer = setInterval(() => {
+                                            const next = (currentIndex + 1) % total;
+                                            updateActiveIndex(next);
+                                        }, 800);
+                                    }
+                                }
+                            });
+
+                            // Tap/click on thumbnail image
+                            mediaContainer.addEventListener("click", (e) => {
+                                if ((e.target as HTMLElement).closest(".model-card-play-icon")) {
+                                    return;
+                                }
+
+                                if (isTouch()) {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+
+                                    // Swap to next thumbnail immediately
+                                    const next = (currentIndex + 1) % total;
+                                    updateActiveIndex(next);
+
+                                    // Start cycling thumbnails
+                                    startCycle();
+
+                                    // Show play button overlay
+                                    card.classList.add("is-active");
+                                    overlayEl?.classList.add("is-visible");
+                                    return;
+                                }
+
+                                e.preventDefault();
+                                navigateToPlay();
+                            });
+                        }
+                    }
+
+                    // Tapping Play icon or overlay goes to play page
+                    playIcon?.addEventListener("click", (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        navigateToPlay();
+                    });
+
+                    overlayEl?.addEventListener("click", (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        navigateToPlay();
+                    });
+
+                    // Clicking footer/title directly plays
+                    footerEl?.addEventListener("click", (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        navigateToPlay();
+                    });
+
+                    // Fallback on outer card
+                    card.addEventListener("click", (e) => {
+                        e.preventDefault();
+                        if (!isTouch() || total <= 1) {
+                            navigateToPlay();
+                        }
                     });
 
                     gridContainer.appendChild(card);

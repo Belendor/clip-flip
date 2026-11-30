@@ -12,6 +12,7 @@ export default class TagPage {
     private onPlayVideoCallback?: (tagName: string, videoId: number) => void;
     private onOpenCallback?: () => void;
     private onCloseCallback?: () => void;
+    private scrollObserver: IntersectionObserver | null = null;
 
     constructor(
         api: VideoApi,
@@ -107,6 +108,10 @@ export default class TagPage {
     }
 
     public close(pushHistory: boolean = true) {
+        if (this.scrollObserver) {
+            this.scrollObserver.disconnect();
+            this.scrollObserver = null;
+        }
         this.isOpen = false;
         this.currentTagName = null;
         document.body.classList.remove("modal-open");
@@ -300,6 +305,32 @@ export default class TagPage {
 
             const gridContainer = scrollBody.querySelector("#tag-clips-grid");
             if (gridContainer && groups.length > 0) {
+                if (this.scrollObserver) {
+                    this.scrollObserver.disconnect();
+                    this.scrollObserver = null;
+                }
+
+                const isTouch = () => ('ontouchstart' in window) || navigator.maxTouchPoints > 0 || window.innerWidth < 1024;
+
+                if (typeof IntersectionObserver !== "undefined") {
+                    this.scrollObserver = new IntersectionObserver((entries) => {
+                        if (!isTouch()) return;
+                        entries.forEach((entry) => {
+                            const targetCard = entry.target as any;
+                            if (entry.isIntersecting) {
+                                targetCard.__startCycle?.();
+                            } else {
+                                targetCard.__stopCycle?.();
+                                targetCard.classList.remove("is-active");
+                                targetCard.querySelector(".model-card-overlay")?.classList.remove("is-visible");
+                            }
+                        });
+                    }, {
+                        root: scrollBody,
+                        threshold: 0.35,
+                    });
+                }
+
                 for (let i = 0; i < groups.length; i++) {
                     const group = groups[i];
                     const total = group.videos.length;
@@ -398,34 +429,123 @@ export default class TagPage {
                         });
                     }
 
-                    // Hover scrubbing across segments
+                    const isTouch = () => ('ontouchstart' in window) || navigator.maxTouchPoints > 0 || window.innerWidth < 1024;
+
+                    const startCycle = () => {
+                        preloadImages();
+                        if (hoverTimer != null) return;
+                        hoverTimer = setInterval(() => {
+                            const next = (currentIndex + 1) % total;
+                            updateActiveIndex(next);
+                        }, 800);
+                    };
+
+                    const stopCycle = () => {
+                        if (hoverTimer != null) {
+                            clearInterval(hoverTimer);
+                            hoverTimer = null;
+                        }
+                    };
+
+                    const navigateToPlay = () => {
+                        stopCycle();
+                        const activeVideo = group.videos[currentIndex] || v0;
+                        this.close();
+                        this.onPlayVideoCallback?.(tagName, activeVideo.id);
+                    };
+
+                    const mediaContainer = card.querySelector(".model-card-media") as HTMLElement | null;
+                    const overlayEl = card.querySelector(".model-card-overlay") as HTMLElement | null;
+                    const playIcon = card.querySelector(".model-card-play-icon") as HTMLElement | null;
+                    const footerEl = card.querySelector(".model-card-footer") as HTMLElement | null;
+
                     if (total > 1) {
-                        const mediaContainer = card.querySelector(".model-card-media") as HTMLElement | null;
+                        (card as any).__startCycle = startCycle;
+                        (card as any).__stopCycle = stopCycle;
+
+                        if (this.scrollObserver) {
+                            this.scrollObserver.observe(card);
+                        }
+
                         if (mediaContainer) {
+                            // Desktop hover scrubbing
                             mediaContainer.addEventListener("mouseenter", () => {
-                                preloadImages();
+                                if (!isTouch()) {
+                                    preloadImages();
+                                }
                             });
 
                             mediaContainer.addEventListener("mousemove", (e: MouseEvent) => {
-                                const rect = mediaContainer.getBoundingClientRect();
-                                const x = Math.max(0, Math.min(e.clientX - rect.left, rect.width));
-                                const fraction = x / rect.width;
-                                const targetIndex = Math.min(Math.floor(fraction * total), total - 1);
-                                updateActiveIndex(targetIndex);
+                                if (!isTouch()) {
+                                    const rect = mediaContainer.getBoundingClientRect();
+                                    const x = Math.max(0, Math.min(e.clientX - rect.left, rect.width));
+                                    const fraction = x / rect.width;
+                                    const targetIndex = Math.min(Math.floor(fraction * total), total - 1);
+                                    updateActiveIndex(targetIndex);
+                                }
                             });
 
                             mediaContainer.addEventListener("mouseleave", () => {
-                                updateActiveIndex(0);
+                                if (!isTouch()) {
+                                    updateActiveIndex(0);
+                                }
+                            });
+
+                            // Tap/click on thumbnail image
+                            mediaContainer.addEventListener("click", (e) => {
+                                if ((e.target as HTMLElement).closest(".model-card-play-icon")) {
+                                    return;
+                                }
+
+                                if (isTouch()) {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+
+                                    // Swap to next thumbnail immediately
+                                    const next = (currentIndex + 1) % total;
+                                    updateActiveIndex(next);
+
+                                    // Start cycling thumbnails
+                                    startCycle();
+
+                                    // Show play button overlay
+                                    card.classList.add("is-active");
+                                    overlayEl?.classList.add("is-visible");
+                                    return;
+                                }
+
+                                e.preventDefault();
+                                navigateToPlay();
                             });
                         }
                     }
 
-                    // Click card to play selected clip
+                    // Tapping Play icon or overlay goes to play page
+                    playIcon?.addEventListener("click", (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        navigateToPlay();
+                    });
+
+                    overlayEl?.addEventListener("click", (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        navigateToPlay();
+                    });
+
+                    // Clicking footer/title directly plays
+                    footerEl?.addEventListener("click", (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        navigateToPlay();
+                    });
+
+                    // Fallback on outer card
                     card.addEventListener("click", (e) => {
                         e.preventDefault();
-                        const activeVideo = group.videos[currentIndex] || v0;
-                        this.close();
-                        this.onPlayVideoCallback?.(tagName, activeVideo.id);
+                        if (!isTouch() || total <= 1) {
+                            navigateToPlay();
+                        }
                     });
 
                     gridContainer.appendChild(card);
