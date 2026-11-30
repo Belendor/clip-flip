@@ -1478,7 +1478,8 @@ class Players {
 
     private renderTagResults(tags: Tag[], advancedPanel: HTMLElement, searchInput: HTMLInputElement) {
         advancedPanel.innerHTML = "";
-        if (!tags || tags.length === 0) {
+        const cleanTags = (tags || []).filter((t) => !this.state.isTagBlacklisted(t));
+        if (cleanTags.length === 0) {
             const emptyNotice = document.createElement("div");
             emptyNotice.className = "col-span-2 text-center py-4 text-sm text-gray-400";
             emptyNotice.textContent = "No matching tags found";
@@ -1487,7 +1488,7 @@ class Players {
         }
 
         // Sort by how many videos have those tags (most videos first, then natural title)
-        const sortedTags = [...tags].sort((a, b) => {
+        const sortedTags = [...cleanTags].sort((a, b) => {
             const countA = a.videoCount ?? 0;
             const countB = b.videoCount ?? 0;
             if (countB !== countA) return countB - countA;

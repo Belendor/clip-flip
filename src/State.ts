@@ -108,8 +108,9 @@ class State {
                 this.allModels = cachedModels;
             }
             if (cachedTags && cachedTags.length > 0) {
-                this.tags = cachedTags;
-                this.allTags = [...cachedTags].sort((a, b) =>
+                const cleanTags = cachedTags.filter((t) => !this.isTagBlacklisted(t));
+                this.tags = cleanTags;
+                this.allTags = [...cleanTags].sort((a, b) =>
                     a.title.localeCompare(b.title, undefined, { sensitivity: "base" })
                 );
             }
@@ -291,14 +292,17 @@ class State {
         localStorage.removeItem(this.PLAYED_KEY);
     }
 
+    isTagBlacklisted(tag: string | Tag | null | undefined): boolean {
+        if (!this.blacklistTags || this.blacklistTags.length === 0 || !tag) return false;
+        const title = (typeof tag === "string" ? tag : tag.title)?.toLowerCase().trim();
+        return Boolean(title && this.blacklistTags.includes(title));
+    }
+
     isBlacklisted(video: any): boolean {
         if (!this.blacklistTags || this.blacklistTags.length === 0 || !video) return false;
         const tags = video.tags;
         if (!Array.isArray(tags)) return false;
-        return tags.some((t: any) => {
-            const title = (typeof t === "string" ? t : t?.title)?.toLowerCase();
-            return title && this.blacklistTags.includes(title);
-        });
+        return tags.some((t: any) => this.isTagBlacklisted(t));
     }
 
     setBlacklistTags(tags: string[]) {
@@ -306,6 +310,14 @@ class State {
         try {
             localStorage.setItem("clipflip_blacklist_tags", JSON.stringify(this.blacklistTags));
         } catch (_) {}
+
+        // Prune blacklisted tags from existing in-memory tag lists
+        if (this.tags && this.tags.length > 0) {
+            this.tags = this.tags.filter((t) => !this.isTagBlacklisted(t));
+        }
+        if (this.allTags && this.allTags.length > 0) {
+            this.allTags = this.allTags.filter((t) => !this.isTagBlacklisted(t));
+        }
 
         // Prune blacklisted videos from existing in-memory pools
         if (this.allVideos && this.allVideos.length > 0) {
@@ -1223,9 +1235,10 @@ class State {
         try {
             const tags = await this.api.fetchTags();
             if (tags && tags.length > 0) {
+                const cleanTags = tags.filter((t) => !this.isTagBlacklisted(t));
                 void dbCache.set("cached_all_tags", tags);
-                this.tags = tags;
-                this.allTags = [...tags].sort((a, b) =>
+                this.tags = cleanTags;
+                this.allTags = [...cleanTags].sort((a, b) =>
                     a.title.localeCompare(b.title, undefined, { sensitivity: "base" })
                 );
                 console.log("Fetched all tags:", this.allTags.length);

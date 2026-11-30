@@ -262,7 +262,7 @@ export default class HTML {
                 resultsDiv.innerHTML = "";
                 const cleanQuery = (query || "").toLowerCase().trim();
                 const validTags = (this.state.allTags || []).filter(
-                    (t) => t && typeof t.title === "string" && t.title.trim().length > 0
+                    (t) => t && typeof t.title === "string" && t.title.trim().length > 0 && !this.state.isTagBlacklisted(t)
                 );
                 const matches = validTags.filter((t) =>
                     !cleanQuery || t.title.toLowerCase().includes(cleanQuery)
@@ -376,7 +376,8 @@ export default class HTML {
             (currentTags || []).map((t) => (t.title || "").toLowerCase().trim()).filter(Boolean)
         );
         const availableSuggestions = (suggestedTags || []).filter((t) => {
-            if (!t.title) return false;
+            if (!t || !t.title) return false;
+            if (this.state.isTagBlacklisted(t)) return false;
             const clean = t.title.toLowerCase().trim();
             return !currentTitles.has(clean) && !pendingTags.has(clean);
         });

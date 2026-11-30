@@ -796,6 +796,27 @@ app.get('/tags', async (req, res) => {
         ? req.query.search.trim()
         : undefined;
 
+    const rawUserId = req.cookies?.userId || req.headers["x-user-id"] || req.query.userId;
+    const userId = Number(rawUserId);
+
+    let blacklistTags: string[] = [];
+    if (userId && !isNaN(userId)) {
+      try {
+        const u = await prisma.user.findUnique({ where: { id: userId }, select: { blacklist: true } });
+        if (u?.blacklist) {
+          const parsed = JSON.parse(u.blacklist);
+          if (Array.isArray(parsed)) {
+            blacklistTags = parsed.map((t: string) => String(t).toLowerCase().trim());
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (req.query.blacklist) {
+      const qb = typeof req.query.blacklist === 'string' ? req.query.blacklist.split(',') : (Array.isArray(req.query.blacklist) ? req.query.blacklist : []);
+      blacklistTags = Array.from(new Set([...blacklistTags, ...qb.map((t: any) => String(t).toLowerCase().trim())]));
+    }
+
     const tags = await prisma.tag.findMany({
       where: search
         ? {
@@ -817,7 +838,13 @@ app.get('/tags', async (req, res) => {
     });
 
     const result = tags
-      .filter((tag) => tag && typeof tag.title === 'string' && tag.title.trim().length > 0)
+      .filter((tag) => {
+        if (!tag || typeof tag.title !== 'string' || !tag.title.trim()) return false;
+        if (blacklistTags.length > 0 && blacklistTags.includes(tag.title.toLowerCase().trim())) {
+          return false;
+        }
+        return true;
+      })
       .map((tag) => ({
         ...tag,
         videoCount: tag._count.videos,
