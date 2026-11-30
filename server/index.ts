@@ -1467,7 +1467,7 @@ app.get('/watch/:id', async (req: Request, res: Response) => {
     // Pre-populate prominent video tag in initial HTML so crawlers find it immediately in DOM
     html = html.replace(
       /<video class="player" id="v1-front"([^>]*)><\/video>/i,
-      `<video class="player" id="v1-front" src="${contentUrl}" poster="${thumbUrl}"$1></video>`
+      `<video class="player" id="v1-front" src="${contentUrl}" poster="${thumbUrl}" loop$1></video>`
     );
 
     // Schema.org VideoObject JSON-LD structured data for Google Crawling & Video Search

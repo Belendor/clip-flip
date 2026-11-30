@@ -388,6 +388,7 @@ class Players {
         player.volume = this.volume;
         player.playsInline = true;
         player.autoplay = false;
+        player.loop = this.isWatchMode();
         player.src = this.buildVideoUrl(videoId);
         player.setAttribute("data-video-id", String(videoId));
         player.load();
@@ -416,6 +417,11 @@ class Players {
 
     private getPlayerVideoId(player: HTMLVideoElement): number {
         return Number(player.getAttribute("data-video-id") || "0");
+    }
+
+    public isWatchMode(): boolean {
+        if (typeof window === "undefined") return false;
+        return window.location.pathname.startsWith("/watch/") || new URLSearchParams(window.location.search).has("id");
     }
 
     public isModalOrOverlayActive(): boolean {
@@ -459,6 +465,7 @@ class Players {
         }
 
         try {
+            player.loop = this.isWatchMode();
             player.muted = this.muted;
             await player.play();
             if (this.isModalOrOverlayActive()) {
@@ -781,7 +788,7 @@ class Players {
             const section = (this.state.multiSection ? this.focusedSection : 1) as SectionId;
             const [frontIdx, backIdx] = this.getSectionPlayerIndexes(section);
             const activeIdx = this.state.active[frontIdx] ? frontIdx : backIdx;
-            void this.handlePlayerEnded(activeIdx);
+            void this.handlePlayerEnded(activeIdx, true);
         };
 
         const triggerBack = async () => {
@@ -1547,7 +1554,7 @@ class Players {
         catch (error) { console.warn("Failed to prime queued video", error); }
     }
 
-    private async handlePlayerEnded(playerIndex: PlayerIndex) {
+    private async handlePlayerEnded(playerIndex: PlayerIndex, isManualNavigation: boolean = false) {
         const section = (Math.floor(playerIndex / 2) + 1) as SectionId;
         if (this.pendingSwap[section]) return;
         this.pendingSwap[section] = true;
@@ -1555,8 +1562,21 @@ class Players {
         try {
             const [frontIndex, backIndex] = this.getSectionPlayerIndexes(section);
             const currentIndex = playerIndex;
-            const nextIndex = currentIndex === frontIndex ? backIndex : frontIndex;
             const currentPlayer = this.html.videoPlayers[currentIndex];
+
+            // In watch single video mode (e.g. /watch/:id), loop the current video on natural end!
+            if (!isManualNavigation && this.isWatchMode()) {
+                currentPlayer.currentTime = 0;
+                try {
+                    await currentPlayer.play();
+                } catch (e) {
+                    console.warn("Watch mode loop replay error:", e);
+                }
+                this.pendingSwap[section] = false;
+                return;
+            }
+
+            const nextIndex = currentIndex === frontIndex ? backIndex : frontIndex;
             const nextPlayer = this.html.videoPlayers[nextIndex];
             const finishedVideoId = this.getPlayerVideoId(currentPlayer);
 
@@ -2456,6 +2476,11 @@ class Players {
                 }
             }
         }
+
+        // Reset loop attribute on players when leaving watch single video mode
+        this.html.videoPlayers.forEach((p) => {
+            p.loop = false;
+        });
 
         this.showLoader(
             normalizedMode === "trending"
