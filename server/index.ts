@@ -816,11 +816,13 @@ app.get('/tags', async (req, res) => {
       },
     });
 
-    const result = tags.map((tag) => ({
-      ...tag,
-      videoCount: tag._count.videos,
-      _count: undefined,
-    }));
+    const result = tags
+      .filter((tag) => tag && typeof tag.title === 'string' && tag.title.trim().length > 0)
+      .map((tag) => ({
+        ...tag,
+        videoCount: tag._count.videos,
+        _count: undefined,
+      }));
 
     res.status(200).json(result);
   } catch (error) {

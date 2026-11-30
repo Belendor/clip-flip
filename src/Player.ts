@@ -1971,8 +1971,8 @@ class Players {
             async (tagTitle: string, tagId?: number) => {
                 const updated = await this.updateMeta(section, "tag", tagTitle, tagId);
                 if (updated) {
-                    if (tagTitle && !this.state.allTags.some((t) => t.title.toLowerCase() === tagTitle.toLowerCase())) {
-                        const newTagObj = updated.tags?.find((t) => t.title.toLowerCase() === tagTitle.toLowerCase()) || { id: tagId ?? 0, title: tagTitle };
+                    if (tagTitle && !this.state.allTags.some((t) => (t?.title || "").toLowerCase() === tagTitle.toLowerCase())) {
+                        const newTagObj = updated.tags?.find((t) => (t?.title || "").toLowerCase() === tagTitle.toLowerCase()) || { id: tagId ?? 0, title: tagTitle };
                         this.state.allTags.push(newTagObj);
                     }
                     await this.populateMetadataForm(section, updated);
@@ -2002,8 +2002,8 @@ class Players {
                         async (tagTitle: string, tagId?: number) => {
                             const updated = await this.updateMeta(section, "tag", tagTitle, tagId);
                             if (updated) {
-                                if (tagTitle && !this.state.allTags.some((t) => t.title.toLowerCase() === tagTitle.toLowerCase())) {
-                                    const newTagObj = updated.tags?.find((t) => t.title.toLowerCase() === tagTitle.toLowerCase()) || { id: tagId ?? 0, title: tagTitle };
+                                if (tagTitle && !this.state.allTags.some((t) => (t?.title || "").toLowerCase() === tagTitle.toLowerCase())) {
+                                    const newTagObj = updated.tags?.find((t) => (t?.title || "").toLowerCase() === tagTitle.toLowerCase()) || { id: tagId ?? 0, title: tagTitle };
                                     this.state.allTags.push(newTagObj);
                                 }
                                 await this.populateMetadataForm(section, updated);

@@ -260,12 +260,15 @@ export default class HTML {
             const renderFilteredOptions = async (query: string = "") => {
                 await this.state.tagsPromise;
                 resultsDiv.innerHTML = "";
-                const cleanQuery = query.toLowerCase().trim();
-                const matches = this.state.allTags.filter((t) =>
+                const cleanQuery = (query || "").toLowerCase().trim();
+                const validTags = (this.state.allTags || []).filter(
+                    (t) => t && typeof t.title === "string" && t.title.trim().length > 0
+                );
+                const matches = validTags.filter((t) =>
                     !cleanQuery || t.title.toLowerCase().includes(cleanQuery)
                 );
 
-                const hasExactMatch = matches.some((t) => t.title.toLowerCase() === cleanQuery);
+                const hasExactMatch = matches.some((t) => (t.title || "").toLowerCase() === cleanQuery);
                 if (cleanQuery && !hasExactMatch) {
                     const addNewItem = document.createElement("div");
                     addNewItem.className = "tag-search-item font-semibold text-green-400";
@@ -310,15 +313,18 @@ export default class HTML {
                     const rawValue = filterInput.value.trim();
                     if (!rawValue) return;
                     const cleanQuery = rawValue.toLowerCase();
-                    const exactMatch = this.state.allTags.find(
-                        (t) => t.title.toLowerCase() === cleanQuery
+                    const validTags = (this.state.allTags || []).filter(
+                        (t) => t && typeof t.title === "string" && t.title.trim().length > 0
+                    );
+                    const exactMatch = validTags.find(
+                        (t) => (t.title || "").toLowerCase() === cleanQuery
                     );
                     popover.classList.add("hidden");
                     if (exactMatch) {
                         await onAddTag(exactMatch.title, exactMatch.id);
                     } else {
-                        const firstMatch = this.state.allTags.find(
-                            (t) => t.title.toLowerCase().includes(cleanQuery)
+                        const firstMatch = validTags.find(
+                            (t) => (t.title || "").toLowerCase().includes(cleanQuery)
                         );
                         if (firstMatch) {
                             await onAddTag(firstMatch.title, firstMatch.id);
