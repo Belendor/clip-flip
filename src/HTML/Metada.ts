@@ -37,6 +37,18 @@ export default class Metadata {
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
             <path d="M12 5v14M5 12h14" stroke-linecap="round"></path>
         </svg>`;
+    private readonly shareIcon = `
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="18" cy="5" r="3"></circle>
+            <circle cx="6" cy="12" r="3"></circle>
+            <circle cx="18" cy="19" r="3"></circle>
+            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+        </svg>`;
+    private readonly checkIcon = `
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="20 6 9 17 4 12"></polyline>
+        </svg>`;
 
     constructor(html: HTML, state: State, api: VideoApi, user?: User) {
         this.html = html;
@@ -864,25 +876,45 @@ export default class Metadata {
 
             const shareBtn = document.createElement("button");
             shareBtn.type = "button";
-            shareBtn.className = "reaction-btn share-watch-btn";
-            shareBtn.innerHTML = `<span>🔗</span><span style="font-size:11px;margin-left:3px;">Share</span>`;
-            shareBtn.title = "Copy watch link";
-            shareBtn.addEventListener("click", () => {
+            shareBtn.className = "share-watch-btn";
+            shareBtn.innerHTML = `${this.shareIcon}<span>Share</span>`;
+            shareBtn.title = "Share video";
+            let copyTimeout: any = null;
+            shareBtn.addEventListener("click", async () => {
                 const curId = this.state.positions[section];
-                if (curId) {
-                    const url = `https://clip-flip.com/watch/${curId}`;
-                    if (navigator.clipboard?.writeText) {
-                        navigator.clipboard.writeText(url).then(() => {
-                            shareBtn.innerHTML = `<span>✓</span><span style="font-size:11px;margin-left:3px;">Copied</span>`;
-                            setTimeout(() => {
-                                shareBtn.innerHTML = `<span>🔗</span><span style="font-size:11px;margin-left:3px;">Share</span>`;
-                            }, 2000);
-                        }).catch(() => {
-                            prompt("Copy watch link:", url);
+                if (!curId) return;
+                const url = `https://clip-flip.com/watch/${curId}`;
+
+                // Mobile native share sheet if supported
+                const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+                if (isMobile && typeof navigator.share === "function") {
+                    try {
+                        await navigator.share({
+                            title: document.title || "ClipFlip",
+                            url: url,
                         });
-                    } else {
-                        prompt("Copy watch link:", url);
+                        return;
+                    } catch (err: any) {
+                        if (err?.name === "AbortError") return;
                     }
+                }
+
+                const triggerCopied = () => {
+                    shareBtn.classList.add("copied");
+                    shareBtn.innerHTML = `${this.checkIcon}<span>Copied!</span>`;
+                    if (copyTimeout) clearTimeout(copyTimeout);
+                    copyTimeout = setTimeout(() => {
+                        shareBtn.classList.remove("copied");
+                        shareBtn.innerHTML = `${this.shareIcon}<span>Share</span>`;
+                    }, 2000);
+                };
+
+                if (navigator.clipboard?.writeText) {
+                    navigator.clipboard.writeText(url).then(triggerCopied).catch(() => {
+                        prompt("Copy watch link:", url);
+                    });
+                } else {
+                    prompt("Copy watch link:", url);
                 }
             });
 

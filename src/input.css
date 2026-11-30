@@ -769,6 +769,58 @@ body {
     opacity: 0.9;
 }
 
+.share-watch-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    white-space: nowrap;
+    padding: 0.32rem 0.62rem;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    cursor: pointer;
+    background: rgba(255, 255, 255, 0.08);
+    color: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.14s ease;
+}
+
+.share-watch-btn:hover {
+    background: rgba(56, 189, 248, 0.18);
+    border-color: rgba(56, 189, 248, 0.45);
+    color: #38bdf8;
+    transform: scale(1.04);
+}
+
+.share-watch-btn:active {
+    transform: scale(0.96);
+}
+
+.share-watch-btn span {
+    white-space: nowrap;
+}
+
+.share-watch-btn svg {
+    width: 0.78rem;
+    height: 0.78rem;
+    opacity: 0.9;
+    flex-shrink: 0;
+}
+
+.share-watch-btn.copied {
+    background: rgba(34, 197, 94, 0.22);
+    border-color: rgba(34, 197, 94, 0.55);
+    color: #4ade80;
+}
+
+.share-watch-btn.copied svg {
+    color: #4ade80;
+}
+
 /* ── Upload Modal ────────────────────────────────────────── */
 .upload-form {
     position: fixed;
