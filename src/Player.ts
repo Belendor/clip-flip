@@ -84,8 +84,9 @@ class Players {
             this.attachMetadataTabListeners();
         };
 
+        const watchMatch = window.location.pathname.match(/^\/watch\/(\d+)/i);
         const urlParams = new URLSearchParams(window.location.search);
-        const urlIdRaw = urlParams.get("id");
+        const urlIdRaw = watchMatch ? watchMatch[1] : urlParams.get("id");
         const hasUrlId = !!(urlIdRaw && !isNaN(parseInt(urlIdRaw, 10)));
 
         const hasCache = await this.state.cacheInitPromise;
@@ -651,10 +652,14 @@ class Players {
                 currentPlayer.pause();
 
                 if (!this.state.randomized && typeof window !== "undefined" && window.history?.replaceState) {
-                    const currentUrl = new URL(window.location.href);
-                    if (currentUrl.searchParams.has("id")) {
-                        currentUrl.searchParams.set("id", String(prevVideoId));
-                        window.history.replaceState(null, "", currentUrl.toString());
+                    if (window.location.pathname.startsWith("/watch/")) {
+                        window.history.replaceState(null, "", `/watch/${prevVideoId}`);
+                    } else {
+                        const currentUrl = new URL(window.location.href);
+                        if (currentUrl.searchParams.has("id")) {
+                            currentUrl.searchParams.set("id", String(prevVideoId));
+                            window.history.replaceState(null, "", currentUrl.toString());
+                        }
                     }
                 }
 
@@ -715,10 +720,14 @@ class Players {
                 this.state.recordOrSelectHistoryVideo(targetVideoId, section);
 
                 if (!this.state.randomized && typeof window !== "undefined" && window.history?.replaceState) {
-                    const currentUrl = new URL(window.location.href);
-                    if (currentUrl.searchParams.has("id")) {
-                        currentUrl.searchParams.set("id", String(targetVideoId));
-                        window.history.replaceState(null, "", currentUrl.toString());
+                    if (window.location.pathname.startsWith("/watch/")) {
+                        window.history.replaceState(null, "", `/watch/${targetVideoId}`);
+                    } else {
+                        const currentUrl = new URL(window.location.href);
+                        if (currentUrl.searchParams.has("id")) {
+                            currentUrl.searchParams.set("id", String(targetVideoId));
+                            window.history.replaceState(null, "", currentUrl.toString());
+                        }
                     }
                 }
 
@@ -1589,10 +1598,14 @@ class Players {
             this.updateModelLockUi();
 
             if (!this.state.randomized && typeof window !== "undefined" && window.history?.replaceState) {
-                const currentUrl = new URL(window.location.href);
-                if (currentUrl.searchParams.has("id")) {
-                    currentUrl.searchParams.set("id", String(nextVideoId));
-                    window.history.replaceState(null, "", currentUrl.toString());
+                if (window.location.pathname.startsWith("/watch/")) {
+                    window.history.replaceState(null, "", `/watch/${nextVideoId}`);
+                } else {
+                    const currentUrl = new URL(window.location.href);
+                    if (currentUrl.searchParams.has("id")) {
+                        currentUrl.searchParams.set("id", String(nextVideoId));
+                        window.history.replaceState(null, "", currentUrl.toString());
+                    }
                 }
             }
 
@@ -2418,10 +2431,14 @@ class Players {
         this.isSwitchingMode = true;
 
         if (typeof window !== "undefined" && window.history?.replaceState) {
-            const currentUrl = new URL(window.location.href);
-            if (currentUrl.searchParams.has("id")) {
-                currentUrl.searchParams.delete("id");
-                window.history.replaceState(null, "", currentUrl.pathname + (currentUrl.search || ""));
+            if (window.location.pathname.startsWith("/watch/")) {
+                window.history.replaceState(null, "", "/");
+            } else {
+                const currentUrl = new URL(window.location.href);
+                if (currentUrl.searchParams.has("id")) {
+                    currentUrl.searchParams.delete("id");
+                    window.history.replaceState(null, "", currentUrl.pathname + (currentUrl.search || ""));
+                }
             }
         }
 

@@ -862,8 +862,32 @@ export default class Metadata {
             favoriteBtn.innerHTML = `<span class="favorite-heart">♡</span><span class="favorite-count">0</span>`;
             favoriteBtn.title = "Favorite";
 
-            // Edit first, then favorite
-            actionGroup.append(editToggleBtn, favoriteBtn);
+            const shareBtn = document.createElement("button");
+            shareBtn.type = "button";
+            shareBtn.className = "reaction-btn share-watch-btn";
+            shareBtn.innerHTML = `<span>🔗</span><span style="font-size:11px;margin-left:3px;">Share</span>`;
+            shareBtn.title = "Copy watch link";
+            shareBtn.addEventListener("click", () => {
+                const curId = this.state.positions[section];
+                if (curId) {
+                    const url = `https://clip-flip.com/watch/${curId}`;
+                    if (navigator.clipboard?.writeText) {
+                        navigator.clipboard.writeText(url).then(() => {
+                            shareBtn.innerHTML = `<span>✓</span><span style="font-size:11px;margin-left:3px;">Copied</span>`;
+                            setTimeout(() => {
+                                shareBtn.innerHTML = `<span>🔗</span><span style="font-size:11px;margin-left:3px;">Share</span>`;
+                            }, 2000);
+                        }).catch(() => {
+                            prompt("Copy watch link:", url);
+                        });
+                    } else {
+                        prompt("Copy watch link:", url);
+                    }
+                }
+            });
+
+            // Edit first, then favorite, then share
+            actionGroup.append(editToggleBtn, favoriteBtn, shareBtn);
             middleRow.append(actionGroup);
 
             const divider2 = document.createElement("div");

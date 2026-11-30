@@ -305,7 +305,8 @@ export default class TagPage {
                     const total = group.videos.length;
                     const v0 = group.videos[0];
 
-                    const card = document.createElement("div");
+                    const card = document.createElement("a");
+                    card.href = `/watch/${v0.id}`;
                     card.className = "model-video-card";
                     card.dataset.videoId = String(v0.id);
 
@@ -368,6 +369,7 @@ export default class TagPage {
                         currentIndex = nextIndex;
                         const activeVideo = group.videos[currentIndex];
                         card.dataset.videoId = String(activeVideo.id);
+                        card.href = `/watch/${activeVideo.id}`;
 
                         if (img) {
                             img.src = `${config.videoThumbnailPath}${activeVideo.id}.jpg`;
@@ -419,7 +421,8 @@ export default class TagPage {
                     }
 
                     // Click card to play selected clip
-                    card.addEventListener("click", () => {
+                    card.addEventListener("click", (e) => {
+                        e.preventDefault();
                         const activeVideo = group.videos[currentIndex] || v0;
                         this.close();
                         this.onPlayVideoCallback?.(tagName, activeVideo.id);

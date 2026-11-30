@@ -157,7 +157,10 @@ class State {
                 const urlParams = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
                 const queryId = urlParams?.get("id");
                 let urlVideoId = 0;
-                if (queryId) {
+                const watchMatch = typeof window !== "undefined" ? window.location.pathname.match(/^\/watch\/(\d+)/i) : null;
+                if (watchMatch) {
+                    urlVideoId = parseInt(watchMatch[1], 10);
+                } else if (queryId) {
                     const parsed = parseInt(queryId, 10);
                     if (!isNaN(parsed) && parsed > 0) {
                         urlVideoId = parsed;
@@ -340,7 +343,8 @@ class State {
         const params = new URLSearchParams(window.location.search);
         const queryTagsRaw = params.get("tags");
         const queryAdmin = params.get("admin");
-        const queryId = params.get("id");
+        const watchMatch = typeof window !== "undefined" ? window.location.pathname.match(/^\/watch\/(\d+)/i) : null;
+        const queryId = watchMatch ? watchMatch[1] : params.get("id");
 
         let targetVideoId: number | null = null;
         if (queryId) {

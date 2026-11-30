@@ -1004,9 +1004,36 @@ app.get('/models/:name', async (req: Request, res: Response) => {
   }
 });
 
+function escapeHtml(unsafe: string): string {
+  return (unsafe || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
+function escapeXml(unsafe: string): string {
+  return (unsafe || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+let sitemapCache: { xml: string; timestamp: number } | null = null;
+const SITEMAP_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
+
 // Dynamic XML Sitemap for Google & search engine crawlers
 app.get('/sitemap.xml', async (req: Request, res: Response) => {
   try {
+    if (sitemapCache && Date.now() - sitemapCache.timestamp < SITEMAP_CACHE_TTL_MS) {
+      res.setHeader("Content-Type", "application/xml; charset=utf-8");
+      res.setHeader("Cache-Control", "public, max-age=3600");
+      return res.send(sitemapCache.xml);
+    }
+
     const baseUrl = "https://clip-flip.com";
 
     // 1. Fetch all models having at least 1 approved video
@@ -1031,10 +1058,26 @@ app.get('/sitemap.xml', async (req: Request, res: Response) => {
       orderBy: { title: "asc" },
     });
 
+    // 3. Fetch all videos with title or models for Google Video indexing
+    const videos = await prisma.video.findMany({
+      where: {
+        OR: [
+          { title: { not: null } },
+          { models: { some: {} } },
+        ],
+      },
+      select: {
+        id: true,
+        title: true,
+        models: { select: { name: true } },
+      },
+      orderBy: { id: "asc" },
+    });
+
     const now = new Date().toISOString().split("T")[0];
 
     let xml = `<?xml version="1.0" encoding="UTF-8"?>\n`;
-    xml += `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n`;
+    xml += `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">\n`;
 
     // Static pages
     xml += `  <url>\n    <loc>${baseUrl}/</loc>\n    <lastmod>${now}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>1.0</priority>\n  </url>\n`;
@@ -1056,7 +1099,44 @@ app.get('/sitemap.xml', async (req: Request, res: Response) => {
       xml += `  <url>\n    <loc>${tagUrl}</loc>\n    <lastmod>${now}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>\n`;
     }
 
+    // Dynamic video watch pages with Google Video schema
+    for (const v of videos) {
+      const cleanTitle = (v.title || "").trim();
+      const modelNames = (v.models || []).map((m: any) => m.name.trim()).filter(Boolean);
+      const fullTitle = cleanTitle && modelNames.length > 0
+        ? `${cleanTitle} - ${modelNames.join(", ")} | ClipFlip`
+        : cleanTitle
+        ? `${cleanTitle} | ClipFlip`
+        : modelNames.length > 0
+        ? `${modelNames.join(", ")} - Clip #${v.id} | ClipFlip`
+        : `Watch Video Clip #${v.id} | ClipFlip`;
+
+      const videoUrl = `${baseUrl}/watch/${v.id}`;
+      const isBatch2 = v.id >= 11256;
+      const contentLoc = isBatch2 ? `${baseUrl}/video1/${v.id}.mp4` : `${baseUrl}/video/${v.id}.mp4`;
+      const thumbLoc = `${baseUrl}/thumbnails/${v.id}_middle.jpg`;
+      const desc = cleanTitle
+        ? `Watch ${cleanTitle}${modelNames.length > 0 ? " starring " + modelNames.join(", ") : ""} on ClipFlip with zero buffering.`
+        : `Watch video clip #${v.id}${modelNames.length > 0 ? " starring " + modelNames.join(", ") : ""} on ClipFlip with zero buffering.`;
+
+      xml += `  <url>\n`;
+      xml += `    <loc>${videoUrl}</loc>\n`;
+      xml += `    <lastmod>${now}</lastmod>\n`;
+      xml += `    <changefreq>monthly</changefreq>\n`;
+      xml += `    <priority>0.7</priority>\n`;
+      xml += `    <video:video>\n`;
+      xml += `      <video:thumbnail_loc>${thumbLoc}</video:thumbnail_loc>\n`;
+      xml += `      <video:title>${escapeXml(fullTitle)}</video:title>\n`;
+      xml += `      <video:description>${escapeXml(desc)}</video:description>\n`;
+      xml += `      <video:content_loc>${contentLoc}</video:content_loc>\n`;
+      xml += `      <video:player_loc>${videoUrl}</video:player_loc>\n`;
+      xml += `    </video:video>\n`;
+      xml += `  </url>\n`;
+    }
+
     xml += `</urlset>`;
+
+    sitemapCache = { xml, timestamp: Date.now() };
 
     res.setHeader("Content-Type", "application/xml; charset=utf-8");
     res.setHeader("Cache-Control", "public, max-age=3600");
@@ -1263,6 +1343,179 @@ ${JSON.stringify(schemaData, null, 2)}
     return res.send(html);
   } catch (error) {
     console.error("Error serving tag page:", error);
+    const fallbackPath = fsSync.existsSync("/var/www/clipflip/index.html")
+      ? "/var/www/clipflip/index.html"
+      : path.resolve(__dirname, "../index.html");
+    return res.sendFile(fallbackPath);
+  }
+});
+
+// Server-Side Rendered Meta & VideoObject tags for watch route (Googlebot, Crawlers & Social Cards)
+app.get('/watch/:id', async (req: Request, res: Response) => {
+  try {
+    const rawId = req.params.id;
+    const videoId = parseInt(rawId, 10);
+    if (isNaN(videoId) || videoId <= 0) {
+      return res.status(400).send("Invalid video ID");
+    }
+
+    const video = await prisma.video.findUnique({
+      where: { id: videoId },
+      include: {
+        models: { select: { id: true, name: true, alias: true } },
+        tags: { select: { id: true, title: true } },
+      },
+    });
+
+    let newVideo = null;
+    if (!video) {
+      newVideo = await prisma.newVideo.findUnique({
+        where: { id: videoId },
+        include: {
+          models: { select: { id: true, name: true, alias: true } },
+          tags: { select: { id: true, title: true } },
+        },
+      });
+    }
+
+    const candidatePaths = [
+      "/var/www/clipflip/index.html",
+      path.resolve(__dirname, "../index.html"),
+      path.resolve(process.cwd(), "index.html"),
+    ];
+    const indexPath = candidatePaths.find((p) => fsSync.existsSync(p));
+
+    if (!indexPath) {
+      return res.status(404).send("index.html not found");
+    }
+
+    let html = fsSync.readFileSync(indexPath, "utf-8");
+
+    if (!video && !newVideo) {
+      html = html.replace("<head>", `<head>\n    <meta name="robots" content="noindex, nofollow">`);
+      html = html.replace(/<title>.*?<\/title>/i, `<title>Video Not Found | ClipFlip</title>`);
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      return res.status(404).send(html);
+    }
+
+    const item: any = video || newVideo;
+    const isNew = !video && !!newVideo;
+    const rawTitle = item.title?.trim() || "";
+    const models = (item.models || []).map((m: any) => m.name.trim()).filter(Boolean);
+    const tags = (item.tags || []).map((t: any) => (t.title || "").trim()).filter(Boolean);
+
+    // Build title with video title and models
+    let pageTitle = "";
+    if (rawTitle && models.length > 0) {
+      pageTitle = `${rawTitle} - ${models.join(", ")} | ClipFlip`;
+    } else if (rawTitle) {
+      pageTitle = `${rawTitle} | ClipFlip`;
+    } else if (models.length > 0) {
+      pageTitle = `${models.join(", ")} - Watch Clip #${videoId} | ClipFlip`;
+    } else {
+      pageTitle = `Watch Video Clip #${videoId} | ClipFlip`;
+    }
+
+    // Build rich description
+    const modelsPart = models.length > 0 ? ` starring ${models.join(", ")}` : "";
+    const titlePart = rawTitle ? `"${rawTitle}"` : `Clip #${videoId}`;
+    const tagsPart = tags.length > 0 ? ` Tags: ${tags.join(", ")}.` : "";
+    const pageDesc = `Watch ${titlePart}${modelsPart} on ClipFlip with zero buffering.${tagsPart} Continuous video playback, no signup required.`;
+
+    const pageUrl = `https://clip-flip.com/watch/${videoId}`;
+    const isBatch2 = videoId >= 11256;
+    const contentUrl = isNew
+      ? `https://clip-flip.com/video1/new/${videoId}.mp4`
+      : isBatch2
+      ? `https://clip-flip.com/video1/${videoId}.mp4`
+      : `https://clip-flip.com/video/${videoId}.mp4`;
+
+    const thumbUrl = `https://clip-flip.com/thumbnails/${videoId}_middle.jpg`;
+    const fallbackThumb = `https://clip-flip.com/video/thumbnails/${videoId}.jpg`;
+
+    // Compute duration in ISO 8601 duration format (e.g. PT45S)
+    let durationIso: string | undefined = undefined;
+    if (item.startTime != null && item.endTime != null && item.endTime > item.startTime) {
+      const durSeconds = Math.max(1, Math.round(item.endTime - item.startTime));
+      const mins = Math.floor(durSeconds / 60);
+      const secs = durSeconds % 60;
+      durationIso = mins > 0 ? `PT${mins}M${secs}S` : `PT${secs}S`;
+    }
+
+    // Replace generic meta tags with video-specific ones
+    html = html.replace(/<title>.*?<\/title>/i, `<title>${escapeHtml(pageTitle)}</title>`);
+    html = html.replace(/<meta name="description" content=".*?"\/?>/i, `<meta name="description" content="${escapeHtml(pageDesc)}">`);
+    html = html.replace(/<meta property="og:title" content=".*?"\/?>/i, `<meta property="og:title" content="${escapeHtml(pageTitle)}">`);
+    html = html.replace(/<meta property="og:description" content=".*?"\/?>/i, `<meta property="og:description" content="${escapeHtml(pageDesc)}">`);
+    html = html.replace(/<meta property="og:url" content=".*?"\/?>/i, `<meta property="og:url" content="${pageUrl}">`);
+    html = html.replace(/<meta property="og:image" content=".*?"\/?>/i, `<meta property="og:image" content="${thumbUrl}">`);
+    html = html.replace(/<meta property="og:type" content=".*?"\/?>/i, `<meta property="og:type" content="video.other">`);
+    html = html.replace(/<meta name="twitter:title" content=".*?"\/?>/i, `<meta name="twitter:title" content="${escapeHtml(pageTitle)}">`);
+    html = html.replace(/<meta name="twitter:description" content=".*?"\/?>/i, `<meta name="twitter:description" content="${escapeHtml(pageDesc)}">`);
+    html = html.replace(/<meta name="twitter:image" content=".*?"\/?>/i, `<meta name="twitter:image" content="${thumbUrl}">`);
+    html = html.replace(/<meta name="twitter:player" content=".*?"\/?>/i, `<meta name="twitter:player" content="${pageUrl}">`);
+
+    // Add og:video tag if not present or replace
+    if (html.includes('<meta property="og:video" content=')) {
+      html = html.replace(/<meta property="og:video" content=".*?"\/?>/i, `<meta property="og:video" content="${contentUrl}">`);
+    } else {
+      html = html.replace("</head>", `    <meta property="og:video" content="${contentUrl}">\n</head>`);
+    }
+
+    // Pre-populate prominent video tag in initial HTML so crawlers find it immediately in DOM
+    html = html.replace(
+      /<video class="player" id="v1-front"([^>]*)><\/video>/i,
+      `<video class="player" id="v1-front" src="${contentUrl}" poster="${thumbUrl}"$1></video>`
+    );
+
+    // Schema.org VideoObject JSON-LD structured data for Google Crawling & Video Search
+    const schemaData: Record<string, any> = {
+      "@context": "https://schema.org",
+      "@type": "VideoObject",
+      "name": pageTitle,
+      "description": pageDesc,
+      "thumbnailUrl": [thumbUrl, fallbackThumb, "https://clip-flip.com/thumbnail.jpg"],
+      "uploadDate": "2024-01-01T00:00:00Z",
+      "contentUrl": contentUrl,
+      "embedUrl": pageUrl,
+      "inLanguage": "en",
+    };
+
+    if (durationIso) {
+      schemaData.duration = durationIso;
+    }
+
+    if (models.length > 0) {
+      schemaData.actor = models.map((name: string) => ({
+        "@type": "Person",
+        "name": name,
+        "url": `https://clip-flip.com/model/${encodeURIComponent(name)}`,
+      }));
+    }
+
+    if (tags.length > 0) {
+      schemaData.keywords = tags.join(", ");
+    }
+
+    schemaData.potentialAction = {
+      "@type": "SeekToAction",
+      "target": `${pageUrl}?t={seek_to_second_number}`,
+      "startOffset-input": "required name=seek_to_second_number",
+    };
+
+    const seoInjection = `
+    <link rel="canonical" href="${pageUrl}">
+    <meta name="robots" content="index, follow, max-image-preview:large, max-video-preview:-1">
+    <script type="application/ld+json">
+${JSON.stringify(schemaData, null, 2)}
+    </script>
+`;
+    html = html.replace("</head>", `${seoInjection}</head>`);
+
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    return res.send(html);
+  } catch (error) {
+    console.error("Error serving watch page:", error);
     const fallbackPath = fsSync.existsSync("/var/www/clipflip/index.html")
       ? "/var/www/clipflip/index.html"
       : path.resolve(__dirname, "../index.html");
@@ -3565,14 +3818,6 @@ app.post("/videos/:id/reaction", async (req: Request, res: Response) => {
   });
 });
 
-function escapeHtml(str: string): string {
-  return str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
-}
 
 const handleVideoPlayer = async (req: Request, res: Response) => {
   const originalUri = (req.headers['x-original-uri'] as string) || (req.query.src as string) || (req.query.url as string) || req.path;
@@ -3778,7 +4023,7 @@ const handleVideoPlayer = async (req: Request, res: Response) => {
   return res.send(html);
 };
 
-app.get(['/v/*', '/watch/*', '/player', '/video/*', '/video1/*'], handleVideoPlayer);
+app.get(['/v/*', '/player', '/video/*', '/video1/*'], handleVideoPlayer);
 
 app.listen(port, '0.0.0.0', () => {
   console.log(`Server is running at http://0.0.0.0:${port}`);
