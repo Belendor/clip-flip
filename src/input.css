@@ -2815,8 +2815,8 @@ body {
     position: absolute;
     left: 14px;
     bottom: max(96px, env(safe-area-inset-bottom, 0px) + 80px);
-    width: clamp(182px, 22vw, 360px);
-    min-width: 182px;
+    width: clamp(280px, 24vw, 360px);
+    min-width: 270px;
     max-width: 90vw;
     max-height: min(60vh, 460px);
     overflow-y: auto;
@@ -2927,11 +2927,18 @@ body {
     height: 0;
 }
 
+@media (max-width: 1024px) {
+    .metadata-form {
+        width: clamp(280px, 36vw, 340px);
+        min-width: 270px;
+    }
+}
+
 @media (max-width: 768px) {
     .metadata-form {
-        width: clamp(182px, 84vw, 290px);
-        min-width: 182px;
-        max-height: min(48vh, 340px);
+        width: clamp(260px, 86vw, 320px);
+        min-width: 240px;
+        max-height: min(52vh, 360px);
         padding: 8px 10px;
         bottom: max(88px, env(safe-area-inset-bottom, 0px) + 72px);
         left: 10px;
