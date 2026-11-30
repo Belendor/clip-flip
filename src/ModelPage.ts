@@ -317,11 +317,20 @@ export default class ModelPage {
                     this.scrollObserver = null;
                 }
 
-                const isTouch = () => ('ontouchstart' in window) || navigator.maxTouchPoints > 0 || window.innerWidth < 1024;
+                const isMobileDevice = () => {
+                    const ua = typeof navigator !== "undefined" ? (navigator.userAgent || "") : "";
+                    const isMobileUA = /Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua);
+                    const hasFinePointer = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(pointer: fine)").matches;
+                    if (hasFinePointer && !isMobileUA) {
+                        return false;
+                    }
+                    const hasCoarsePointer = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+                    return isMobileUA || hasCoarsePointer;
+                };
 
                 if (typeof IntersectionObserver !== "undefined") {
                     this.scrollObserver = new IntersectionObserver((entries) => {
-                        if (!isTouch()) return;
+                        if (!isMobileDevice()) return;
                         entries.forEach((entry) => {
                             const targetCard = entry.target as any;
                             if (entry.isIntersecting) {
@@ -440,8 +449,6 @@ export default class ModelPage {
                         };
                     }
 
-                    const isTouch = () => ('ontouchstart' in window) || navigator.maxTouchPoints > 0 || window.innerWidth < 1024;
-
                     const startCycle = () => {
                         preloadImages();
                         if (hoverTimer != null) return;
@@ -474,39 +481,28 @@ export default class ModelPage {
                         (card as any).__startCycle = startCycle;
                         (card as any).__stopCycle = stopCycle;
 
-                        if (this.scrollObserver) {
+                        if (this.scrollObserver && isMobileDevice()) {
                             this.scrollObserver.observe(card);
                         }
 
                         if (mediaContainer) {
+                            // Desktop hover scrubbing based on cursor position across width
                             mediaContainer.addEventListener("mouseenter", () => {
-                                if (!isTouch()) {
-                                    startCycle();
-                                }
+                                preloadImages();
                             });
 
                             mediaContainer.addEventListener("mouseleave", () => {
-                                if (!isTouch()) {
-                                    stopCycle();
-                                    updateActiveIndex(0);
-                                }
+                                stopCycle();
+                                updateActiveIndex(0);
                             });
 
                             mediaContainer.addEventListener("mousemove", (e: MouseEvent) => {
-                                if (!isTouch()) {
-                                    const rect = mediaContainer.getBoundingClientRect();
-                                    const x = e.clientX - rect.left;
-                                    const ratio = Math.max(0, Math.min(0.999, x / rect.width));
-                                    const targetIdx = Math.floor(ratio * total);
-                                    if (targetIdx !== currentIndex) {
-                                        updateActiveIndex(targetIdx);
-                                        clearInterval(hoverTimer);
-                                        hoverTimer = setInterval(() => {
-                                            const next = (currentIndex + 1) % total;
-                                            updateActiveIndex(next);
-                                        }, 270);
-                                    }
-                                }
+                                stopCycle();
+                                const rect = mediaContainer.getBoundingClientRect();
+                                const x = Math.max(0, Math.min(e.clientX - rect.left, rect.width));
+                                const fraction = x / rect.width;
+                                const targetIndex = Math.min(Math.floor(fraction * total), total - 1);
+                                updateActiveIndex(targetIndex);
                             });
 
                             // Tap/click on thumbnail image
@@ -515,7 +511,7 @@ export default class ModelPage {
                                     return;
                                 }
 
-                                if (isTouch()) {
+                                if (isMobileDevice()) {
                                     e.preventDefault();
                                     e.stopPropagation();
 
@@ -561,7 +557,7 @@ export default class ModelPage {
                     // Fallback on outer card
                     card.addEventListener("click", (e) => {
                         e.preventDefault();
-                        if (!isTouch() || total <= 1) {
+                        if (!isMobileDevice() || total <= 1) {
                             navigateToPlay();
                         }
                     });
