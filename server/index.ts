@@ -1444,20 +1444,20 @@ app.get('/watch/:id', async (req: Request, res: Response) => {
 
     // Replace generic meta tags with video-specific ones
     html = html.replace(/<title>.*?<\/title>/i, `<title>${escapeHtml(pageTitle)}</title>`);
-    html = html.replace(/<meta name="description" content=".*?"\/?>/i, `<meta name="description" content="${escapeHtml(pageDesc)}">`);
-    html = html.replace(/<meta property="og:title" content=".*?"\/?>/i, `<meta property="og:title" content="${escapeHtml(pageTitle)}">`);
-    html = html.replace(/<meta property="og:description" content=".*?"\/?>/i, `<meta property="og:description" content="${escapeHtml(pageDesc)}">`);
-    html = html.replace(/<meta property="og:url" content=".*?"\/?>/i, `<meta property="og:url" content="${pageUrl}">`);
-    html = html.replace(/<meta property="og:image" content=".*?"\/?>/i, `<meta property="og:image" content="${thumbUrl}">`);
-    html = html.replace(/<meta property="og:type" content=".*?"\/?>/i, `<meta property="og:type" content="video.other">`);
-    html = html.replace(/<meta name="twitter:title" content=".*?"\/?>/i, `<meta name="twitter:title" content="${escapeHtml(pageTitle)}">`);
-    html = html.replace(/<meta name="twitter:description" content=".*?"\/?>/i, `<meta name="twitter:description" content="${escapeHtml(pageDesc)}">`);
-    html = html.replace(/<meta name="twitter:image" content=".*?"\/?>/i, `<meta name="twitter:image" content="${thumbUrl}">`);
-    html = html.replace(/<meta name="twitter:player" content=".*?"\/?>/i, `<meta name="twitter:player" content="${pageUrl}">`);
+    html = html.replace(/<meta name="description" content=".*?"\s*\/?>/i, `<meta name="description" content="${escapeHtml(pageDesc)}">`);
+    html = html.replace(/<meta property="og:title" content=".*?"\s*\/?>/i, `<meta property="og:title" content="${escapeHtml(pageTitle)}">`);
+    html = html.replace(/<meta property="og:description" content=".*?"\s*\/?>/i, `<meta property="og:description" content="${escapeHtml(pageDesc)}">`);
+    html = html.replace(/<meta property="og:url" content=".*?"\s*\/?>/i, `<meta property="og:url" content="${pageUrl}">`);
+    html = html.replace(/<meta property="og:image" content=".*?"\s*\/?>/i, `<meta property="og:image" content="${thumbUrl}">`);
+    html = html.replace(/<meta property="og:type" content=".*?"\s*\/?>/i, `<meta property="og:type" content="video.other">`);
+    html = html.replace(/<meta name="twitter:title" content=".*?"\s*\/?>/i, `<meta name="twitter:title" content="${escapeHtml(pageTitle)}">`);
+    html = html.replace(/<meta name="twitter:description" content=".*?"\s*\/?>/i, `<meta name="twitter:description" content="${escapeHtml(pageDesc)}">`);
+    html = html.replace(/<meta name="twitter:image" content=".*?"\s*\/?>/i, `<meta name="twitter:image" content="${thumbUrl}">`);
+    html = html.replace(/<meta name="twitter:player" content=".*?"\s*\/?>/i, `<meta name="twitter:player" content="${pageUrl}">`);
 
     // Add og:video tag if not present or replace
     if (html.includes('<meta property="og:video" content=')) {
-      html = html.replace(/<meta property="og:video" content=".*?"\/?>/i, `<meta property="og:video" content="${contentUrl}">`);
+      html = html.replace(/<meta property="og:video" content=".*?"\s*\/?>/i, `<meta property="og:video" content="${contentUrl}">`);
     } else {
       html = html.replace("</head>", `    <meta property="og:video" content="${contentUrl}">\n</head>`);
     }
