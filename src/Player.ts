@@ -778,6 +778,7 @@ class Players {
 
         let lastTouchTime = 0;
         let isSwipingGesture = false;
+        let justSwiped = false;
 
         const triggerNext = () => {
             if (navRight) {
@@ -825,8 +826,7 @@ class Players {
 
         if (navLeft) {
             navLeft.addEventListener('click', async (e) => {
-                // On mobile touch devices, side clicking is replaced by swipe navigation
-                if ((e as PointerEvent).pointerType === 'touch' || Date.now() - lastTouchTime < 700) {
+                if (isSwipingGesture || justSwiped) {
                     return;
                 }
                 e.stopPropagation();
@@ -836,6 +836,9 @@ class Players {
 
         if (navCenter && videoFront && videoBack) {
             navCenter.addEventListener('click', (e) => {
+                if (isSwipingGesture || justSwiped) {
+                    return;
+                }
                 e.stopPropagation();
                 navCenter.style.transition = 'transform 0.1s';
                 navCenter.style.transform = 'scale(0.85)';
@@ -846,8 +849,7 @@ class Players {
 
         if (navRight) {
             navRight.addEventListener('click', (e) => {
-                // On mobile touch devices, side clicking is replaced by swipe navigation
-                if ((e as PointerEvent).pointerType === 'touch' || Date.now() - lastTouchTime < 700) {
+                if (isSwipingGesture || justSwiped) {
                     return;
                 }
                 e.stopPropagation();
@@ -881,7 +883,7 @@ class Players {
             }
             if (
                 el.closest(
-                    "#model-lock-indicator, .model-lock-indicator, #profile-view, .profile-view, .profile-modal, #model-view, .model-view, .model-modal, .nsfw-overlay, .nsfw-modal, .cf-confirm-modal, .login-prompt-toast, #top-toolbar, .toolbar, .tag-container, .metadata-tag-list, .metadata-form, .upload-form, #search-modal, .search-modal, #user-dropdown, .user-dropdown-menu"
+                    "#advancedPanel, .advanced-panel, .tag-card, .search-container, #toolbar, .toolbar, #model-lock-indicator, .model-lock-indicator, #profile-view, .profile-view, .profile-modal, #model-view, .model-view, .model-modal, .nsfw-overlay, .nsfw-modal, .cf-confirm-modal, .login-prompt-toast, #top-toolbar, .tag-container, .metadata-tag-list, .metadata-form, .upload-form, #search-modal, .search-modal, #user-dropdown, .user-dropdown-menu"
                 )
             ) {
                 return true;
@@ -1041,6 +1043,13 @@ class Players {
                     isPrevTitle = true;
                     outY = '40%';
                 }
+            }
+
+            if (isNext || isBack || isNextTitle || isPrevTitle) {
+                justSwiped = true;
+                setTimeout(() => {
+                    justSwiped = false;
+                }, 400);
             }
 
             if (isNext) {
@@ -1337,6 +1346,13 @@ class Players {
             advancedPanel.style.maxHeight = "";
             searchInput.blur();
         };
+
+        const stopTouchPropagation = (e: TouchEvent) => {
+            e.stopPropagation();
+        };
+        advancedPanel.addEventListener("touchstart", stopTouchPropagation, { passive: true });
+        advancedPanel.addEventListener("touchmove", stopTouchPropagation, { passive: true });
+        advancedPanel.addEventListener("touchend", stopTouchPropagation, { passive: true });
 
         window.visualViewport?.addEventListener("resize", adjustPanelHeight);
         window.visualViewport?.addEventListener("scroll", adjustPanelHeight);
