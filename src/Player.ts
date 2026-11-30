@@ -1300,18 +1300,47 @@ class Players {
         const advancedPanel = document.getElementById("advancedPanel") as HTMLElement | null;
         if (!searchInput || !advancedPanel) return;
 
+        const adjustPanelHeight = () => {
+            if (advancedPanel.classList.contains("hidden")) return;
+            const toolbarEl = document.getElementById("toolbar");
+            const vv = window.visualViewport;
+            const viewportHeight = vv ? vv.height : window.innerHeight;
+            const toolbarRect = toolbarEl?.getBoundingClientRect();
+            const toolbarTop = toolbarRect ? toolbarRect.top : (viewportHeight - 56);
+
+            // Keep top margin so top tag images are never pushed above the top edge of screen
+            const topMargin = 12;
+            const availableHeight = Math.max(130, Math.floor(toolbarTop - topMargin));
+            advancedPanel.style.maxHeight = `${availableHeight}px`;
+        };
+
         const openSearchPanel = () => {
             advancedPanel.classList.remove("hidden");
+            adjustPanelHeight();
             const val = searchInput.value.trim();
             if (!val) {
                 this.renderTagResults(this.state.tags, advancedPanel, searchInput);
             }
+            advancedPanel.scrollTop = 0;
+            requestAnimationFrame(() => {
+                adjustPanelHeight();
+                advancedPanel.scrollTop = 0;
+            });
+            setTimeout(() => {
+                adjustPanelHeight();
+                advancedPanel.scrollTop = 0;
+            }, 320);
         };
 
         const closeSearchPanel = () => {
             advancedPanel.classList.add("hidden");
+            advancedPanel.style.maxHeight = "";
             searchInput.blur();
         };
+
+        window.visualViewport?.addEventListener("resize", adjustPanelHeight);
+        window.visualViewport?.addEventListener("scroll", adjustPanelHeight);
+        window.addEventListener("resize", adjustPanelHeight);
 
         searchInput.addEventListener("focus", openSearchPanel);
         searchInput.addEventListener("click", openSearchPanel);
@@ -1336,8 +1365,10 @@ class Players {
         searchInput.addEventListener("input", async (event) => {
             const value = (event.target as HTMLInputElement).value.trim();
             advancedPanel.classList.remove("hidden");
+            adjustPanelHeight();
             if (!value) {
                 this.renderTagResults(this.state.tags, advancedPanel, searchInput);
+                advancedPanel.scrollTop = 0;
                 return;
             }
             this.searchAbortController?.abort();
@@ -1345,6 +1376,8 @@ class Players {
             try {
                 const tags = await this.api.fetchTags(value);
                 this.renderTagResults(tags, advancedPanel, searchInput);
+                adjustPanelHeight();
+                advancedPanel.scrollTop = 0;
             } catch (error) {
                 if ((error as Error).name !== "AbortError") console.error("Failed to search tags", error);
             }
@@ -1498,6 +1531,7 @@ class Players {
             });
             advancedPanel.appendChild(card);
         });
+        advancedPanel.scrollTop = 0;
     }
 
     private async getVideoMetadata(videoId: number, refresh: boolean = false): Promise<VideoWithRelations | null> {

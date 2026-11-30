@@ -2471,6 +2471,30 @@ body {
     .ui-wrapper {
         max-width: min(96vw, 760px);
         bottom: max(16px, env(safe-area-inset-bottom, 0px) + 10px);
+        max-height: 100dvh;
+        justify-content: flex-end;
+    }
+
+    .advanced-panel {
+        max-width: 96vw;
+        max-height: calc(100dvh - 80px);
+        padding: 6px;
+        column-gap: 6px;
+        row-gap: 6px;
+        border-radius: 14px;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .tag-card {
+        min-height: 60px;
+        max-height: 94px;
+        border-radius: 10px;
+    }
+
+    .tag-card-title {
+        font-size: 0.78rem;
+        width: calc(100% - 12px);
     }
 
     .toolbar {
@@ -2500,7 +2524,7 @@ body {
     .search-input-glass {
         height: 31px;
         padding: 0 0.6rem 0 1.9rem;
-        font-size: 0.76rem;
+        font-size: 16px; /* 16px prevents iOS Safari from auto-zooming and displacing viewport on focus */
     }
 
     .search-icon {
@@ -2549,7 +2573,7 @@ body {
     .search-input-glass {
         height: 28px;
         padding: 0 0.45rem 0 1.6rem;
-        font-size: 0.7rem;
+        font-size: 16px;
     }
 
     .search-icon {
